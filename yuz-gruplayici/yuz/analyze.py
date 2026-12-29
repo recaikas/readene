@@ -11,6 +11,8 @@ from .util import resource, sys_path
 DETECTOR = "face_detection_yunet_2023mar.onnx"
 RECOGNIZER = "face_recognition_sface_2021dec.onnx"
 SCORE_MIN = 0.65
+SURE_SCORE = 0.82
+UNCERTAIN = "Kısmen kapalı veya yüz değil"
 THUMB = 160
 
 
@@ -124,18 +126,21 @@ class Analyzer:
         turn = abs(float(np.dot(row[8:10] - (eyes + mouth) / 2, axis))) / distance
         narrow = distance / max(1.0, float(row[2]))
         size = float(min(row[2], row[3]))
+        score = float(row[14])
         parts = {
             "Küçük / düşük çözünürlük": _ramp(size, 18, 70),
             "Bulanık": _ramp(sharp, 0.08, 0.32),
             "Yana dönük": min(1 - _ramp(turn, 0.18, 0.55), _ramp(narrow, 0.16, 0.34)),
             "Karanlık": _ramp(light, 22, 65),
             "Aşırı parlak": 1 - _ramp(light, 215, 250),
-            "Kısmen kapalı olabilir": _ramp(float(row[14]), 0.62, 0.86),
+            UNCERTAIN: _ramp(score, 0.72, 0.90),
         }
-        flags = [name for name, value in parts.items() if value < 0.4]
+        # Net yüzlerin tespit puanı 0,88 ve üzeridir; altındakiler gruba temel olamaz.
+        ceiling = 0.3 if score < SURE_SCORE else 1.0
+        flags = [name for name, value in parts.items() if value < 0.4 or (name == UNCERTAIN and score < SURE_SCORE)]
         weakest = min(parts.values())
         mean = float(np.exp(np.mean(np.log(np.maximum(list(parts.values()), 0.02)))))
-        return round(0.5 * weakest + 0.5 * mean, 3), flags
+        return round(min(ceiling, 0.5 * weakest + 0.5 * mean), 3), flags
 
 
 def _thumb(image: np.ndarray, row: np.ndarray) -> bytes:

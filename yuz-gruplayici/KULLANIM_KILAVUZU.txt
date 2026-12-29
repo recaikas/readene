@@ -50,7 +50,8 @@ grupları gösterir. Tıklayınca iki grup birlikte seçilir.
 
 BELİRSİZ YÜZLER EKRANI
 Emin olunamadı      Bir gruba benziyor ama yeterince değil.
-Düşük kalite        Bulanık, küçük, karanlık, yana dönük veya kapalı.
+Düşük kalite        Bulanık, küçük, karanlık, yana dönük, kapalı veya
+                    yüz olup olmadığı şüpheli.
 Eşi bulunamadı      Yalnızca bir kez görülen kişi.
 Siz ayırdınız       Bir gruptan sizin çıkardığınız yüz.
 
