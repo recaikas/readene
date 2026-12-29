@@ -58,7 +58,6 @@ jobs:
           $p = Start-Process dist\KopyaTemizleyici.exe -PassThru -ArgumentList "--self-test", "$env:RUNNER_TEMP\medya", "exe-testi.json"
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "EXE testi zaman aşımına uğradı" }
           Get-Content exe-testi.json -Encoding utf8
-          "SHOT:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\exe-testi.png")) # GECICI
           if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
       - name: SHA-256
         run: (Get-FileHash dist\KopyaTemizleyici.exe).Hash | Tee-Object dist\KopyaTemizleyici.sha256.txt
