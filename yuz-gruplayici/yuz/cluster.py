@@ -115,20 +115,21 @@ def cluster(
         # Kolaj ve ayna gibi ender durumlar dışında aynı karede iki kez görünemez.
         return not (keys[a] & keys[b]) or margin >= CONFLICT_BONUS
 
-    def proposals() -> dict[int, tuple[float, int]]:
-        """Her kümenin birleşebileceği en yakın küme ve eşiği ne kadar geçtiği."""
+    def proposals(wanted: list[int]) -> dict[int, tuple[float, int]]:
+        """İstenen kümelerin birleşebileceği en yakın küme ve eşiği ne kadar geçtiği."""
         nodes = np.array(sorted(parent))
         size = sizes[nodes]
         means = totals[nodes] / size[:, None]
+        places = np.searchsorted(nodes, np.array(sorted(wanted), int))
         found = {}
-        for start in range(0, len(nodes), 512):
-            part = slice(start, start + 512)
+        for start in range(0, len(places), 512):
+            part = places[start:start + 512]
             value = means[part] @ means.T
             value -= threshold + SINGLE_PAIR / (size[part, None] * size)
-            value[np.arange(len(value)), np.arange(start, start + len(value))] = -1
+            value[np.arange(len(value)), part] = -1
             top = value.argmax(1)
             for row in np.flatnonzero(value[np.arange(len(value)), top] >= 0):
-                line, a, other = value[row], int(nodes[start + row]), int(top[row])
+                line, a, other = value[row], int(nodes[part[row]]), int(top[row])
                 if not allowed(a, int(nodes[other]), float(line[other])):
                     options = np.flatnonzero(line >= 0)
                     options = options[np.argsort(-line[options], kind="stable")]
@@ -147,14 +148,26 @@ def cluster(
         banned[a] |= banned.pop(b)
 
     # Birbirinin en yakını olan kümeler her turda topluca birleşir. Ortalama bağlantıda bu,
-    # en benzer çiftten başlayıp tek tek birleştirmekle aynı sonucu verir.
-    while len(parent) > 1 and (near := proposals()):
+    # en benzer çiftten başlayıp tek tek birleştirmeye denktir. Birleşme, başka
+    # kümelerin en yakınını yalnızca o en yakın değiştiyse etkiler; gerisi yeniden hesaplanmaz.
+    near = proposals(list(parent))
+    while near:
         mutual = [(a, b) for a, (_, b) in near.items() if a < b and near.get(b, (0, -1))[1] == a]
         if not mutual:  # eşit benzerlikler halka oluşturmuşsa en iyisinden başlanır
             a = max(near, key=lambda c: near[c][0])
             mutual = [(a, near[a][1])]
+        touched = {c for pair in mutual for c in pair}
         for a, b in mutual:
             join(a, b)
+        # En yakını kendinden çok büyük bir küme olanlar sıra beklemeden katılır.
+        for a, (margin, b) in near.items():
+            if (a not in touched and b in parent and len(parent[b]) >= max(8, 4 * len(parent[a]))
+                    and allowed(a, b, margin)):
+                join(b, a)
+                touched |= {a, b}
+        near = {a: v for a, v in near.items() if a not in touched and v[1] not in touched} | proposals(
+            [c for c in parent if c in touched or (c in near and near[c][1] in touched)])
+        near = near or proposals(list(parent))
 
     clusters = {c: m for c, m in parent.items() if len(m) > 1 or c in fixed}
     chosen = {c: fixed_reps.get(c) or representatives(vectors, quality, m) for c, m in clusters.items()}
