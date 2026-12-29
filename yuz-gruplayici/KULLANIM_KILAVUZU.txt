@@ -1,0 +1,81 @@
+YÜZ GRUPLAYICI - KULLANIM KILAVUZU
+
+Fotoğraf ve videolardaki yüzleri bulur, aynı kişiye ait olanları gruplar.
+Her şey bilgisayarınızda çalışır; program internete bağlanmaz. Fotoğraf ve
+videolarınıza hiç dokunmaz, yalnızca okur.
+
+
+BAŞLARKEN
+1. YuzGruplayici.exe dosyasına çift tıklayın. Kurulum yoktur, modeller EXE'nin
+   içindedir.
+2. Windows "Bilgisayarınızı korudu" uyarısı gösterirse "Ek bilgi", ardından
+   "Yine de çalıştır" deyin. EXE'nin ücretli bir imzası olmadığı için çıkar.
+3. "Klasör Seç" ile bir veya birkaç klasör ekleyin. Alt klasörler de taranır.
+4. "Başlat" düğmesine basın.
+
+
+TARAMA
+Fotoğraf    JPG, JPEG, PNG, BMP, TIFF, WEBP
+Video       MP4, MOV, AVI, MKV, M4V, WMV, MPEG
+
+Video aralığı   Varsayılan olarak her 2 saniyede bir kare incelenir. Kısa
+                görünen kişileri kaçırmamak için azaltın.
+Ayrıntılı       Çok küçük yüzleri de arar. Birkaç kat uzun sürer.
+Duraklat        Bekletir, "Devam Et" ile sürer.
+Durdur          Taramayı bırakır. Programı kapatsanız da sonraki açılışta
+                "Kaldığı Yerden Devam" ile sürer; yarım kalan video baştan
+                başlamaz.
+
+Taranmış dosyalar yeniden taranmaz. Yeni fotoğraf eklediğinizde aynı klasörü
+yeniden başlatmanız yeterlidir. Aralığı azaltır veya ayrıntılı taramayı
+açarsanız dosyalar yeni ayarla bir kez daha taranır, düzeltmeleriniz korunur.
+
+
+GRUPLAR EKRANI
+Soldan bir grup, ortadan bir yüz seçin. Sağda yüzün özgün fotoğraftaki veya
+video karesindeki yeri görünür.
+
+İsim ver            İsmi yazıp "İsmi Kaydet" deyin. Bu, grubu da onaylar.
+Birleştir           Ctrl ile birden fazla grup seçip "Seçili Grupları
+                    Birleştir" deyin.
+Böl                 Ayrılacak yüzleri seçip "Seçilenleri Ayrı Grup Yap" deyin.
+Taşı                Yüzleri seçip "Başka Gruba Taşı" deyin.
+Yanlış yüzü çıkar   "Bu Gruptan Çıkar" veya Delete tuşu. O yüz bu gruba
+                    kendiliğinden geri eklenmez.
+Videodaki anı aç    "Bu Anı Oynat".
+
+"Aynı kişi olabilir" satırı benzeyen ama kendiliğinden birleştirilmeyen
+grupları gösterir. Tıklayınca iki grup birlikte seçilir.
+
+
+BELİRSİZ YÜZLER EKRANI
+Emin olunamadı      Bir gruba benziyor ama yeterince değil.
+Düşük kalite        Bulanık, küçük, karanlık, yana dönük veya kapalı.
+Eşi bulunamadı      Yalnızca bir kez görülen kişi.
+Siz ayırdınız       Bir gruptan sizin çıkardığınız yüz.
+
+
+BENZERLİK EŞİĞİ
+Yükseltirseniz program daha temkinli olur: yanlış birleştirme azalır, aynı kişi
+birkaç gruba bölünebilir. Düşürürseniz tersi olur. "Yeniden Grupla" dosyaları
+yeniden taramadan uygular. Onayladığınız ve düzelttiğiniz yüzler değişmez.
+
+
+DOĞRULUK HAKKINDA
+Hiçbir yüz tanıma modeli hatasız değildir. Aynı kişinin çok farklı yaşlardaki
+fotoğrafları ayrı gruplara düşebilir; bir kez birleştirdiğinizde sonraki
+fotoğraflar da doğru gruba gider. Kardeşler ve bebekler karışabilir.
+
+
+KAYITLAR VE RAPORLAR
+Sonuçlar Belgeler\Yüz Gruplayıcı klasöründeki yuzler.db dosyasında tutulur.
+Yüz kırpımlarını da içerir; paylaşırken buna dikkat edin. Klasörü "Çalışma
+Klasörünü Değiştir" ile başka yere alabilirsiniz.
+"Rapor Kaydet" ile XLSX, CSV, JSON veya HTML alabilirsiniz.
+Her şeyi sıfırlamak için program kapalıyken yuzler.db dosyasını silin.
+
+
+DONANIM
+Program açılışta ekran kartını dener; modelleri doğru ve işlemciden hızlı
+çalıştırıyorsa OpenCL ile kullanır, yoksa işlemciyle devam eder. CUDA bu pakette
+yoktur: OpenCV'nin hazır Windows paketi CUDA içermez.

@@ -1,0 +1,96 @@
+name: Yüz Gruplayıcı EXE
+
+on:
+  push:
+    paths:
+      - "yuz-gruplayici/**"
+      - "!yuz-gruplayici/**.md"
+      - ".github/workflows/yuz-gruplayici-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: yuz-gruplayici
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: yuz-gruplayici/requirements*.txt
+      - name: Bağımlılıkları ve modelleri hazırla
+        run: |
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python modelleri_indir.py
+      - name: Testler
+        run: python -m pytest -v -n 2 --durations=8 --junitxml=test-sonuclari.xml tests
+      - name: EXE oluştur
+        run: python -m PyInstaller --noconfirm YuzGruplayici.spec
+      - name: EXE'yi internet erişimi engelliyken sına
+        run: |
+          python tests/make_media.py "$env:RUNNER_TEMP\medya"
+          $exe = (Resolve-Path dist\YuzGruplayici.exe).Path
+          $curl = "$env:SystemRoot\System32\curl.exe"
+          Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow
+          foreach ($p in $exe, $curl) {
+            New-NetFirewallRule -DisplayName "engel" -Direction Outbound -Program $p -Action Block | Out-Null
+          }
+          & $curl -s -m 10 -o NUL https://github.com
+          if ($LASTEXITCODE -eq 0) { throw "Güvenlik duvarı engeli çalışmıyor" }
+          Write-Host "Engel doğrulandı: curl çıkış kodu $LASTEXITCODE"
+          # Python'a erişimi olmayan bir ortamda çalıştır
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $p = Start-Process $exe -PassThru -ArgumentList "--self-test", "$env:RUNNER_TEMP\medya", "exe-testi.json"
+          $connections = @(); $peak = 0
+          $end = (Get-Date).AddMinutes(8)
+          while (-not $p.HasExited) {
+            if ((Get-Date) -gt $end) { $p.Kill(); throw "EXE testi zaman aşımına uğradı" }
+            $own = Get-Process YuzGruplayici -ErrorAction SilentlyContinue
+            $sum = ($own | Measure-Object WorkingSet64 -Sum).Sum / 1MB
+            if ($sum -gt $peak) { $peak = $sum }
+            $connections += Get-NetTCPConnection -ErrorAction SilentlyContinue |
+              Where-Object { $own.Id -contains $_.OwningProcess -and $_.RemoteAddress -notin '127.0.0.1', '::1', '0.0.0.0', '::' }
+            Start-Sleep -Milliseconds 300
+          }
+          $p.WaitForExit()
+          Get-Content exe-testi.json -Encoding utf8
+          "En yüksek toplam bellek: {0:N0} MB, dış bağlantı sayısı: {1}" -f $peak, $connections.Count
+          if ($connections.Count) { $connections | Format-Table; throw "EXE ağ bağlantısı denedi" }
+          if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
+      - name: Teslim paketini hazırla
+        run: |
+          $out = "paket\YuzGruplayici"
+          New-Item -ItemType Directory -Force "$out\modeller" | Out-Null
+          Copy-Item dist\YuzGruplayici.exe, KULLANIM_KILAVUZU.txt $out
+          Copy-Item models\* "$out\modeller"
+          python -c "import shutil,os; ig=shutil.ignore_patterns('__pycache__','build','dist','paket','.pytest_cache','test-sonuclari.xml','exe-testi.json'); shutil.copytree('.', os.environ['RUNNER_TEMP']+'/kaynak/yuz-gruplayici', ignore=ig); shutil.make_archive('paket/YuzGruplayici/YuzGruplayici_kaynak_kod','zip',os.environ['RUNNER_TEMP']+'/kaynak')"
+          (Get-FileHash "$out\YuzGruplayici.exe").Hash | Set-Content "$out\SHA256.txt"
+          Get-ChildItem -Recurse $out | Select-Object Length, FullName
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-2022'
+        with:
+          name: YuzGruplayici
+          path: yuz-gruplayici/paket/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: yuz-test-sonuclari-${{ matrix.os }}
+          path: |
+            yuz-gruplayici/test-sonuclari.xml
+            yuz-gruplayici/exe-testi.json
