@@ -1,0 +1,63 @@
+name: Kopya Temizleyici EXE
+
+on:
+  push:
+    paths:
+      - "kopya-temizleyici/**"
+      - ".github/workflows/kopya-temizleyici-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: kopya-temizleyici
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: kopya-temizleyici/requirements*.txt
+      - name: Bağımlılıkları kur
+        run: python -m pip install -r requirements-dev.txt
+      - name: Testleri çalıştır (gerçek Geri Dönüşüm Kutusu dahil)
+        run: python -m pytest -v -n 2 --junitxml=test-sonuclari.xml tests
+      - name: EXE oluştur
+        run: python -m PyInstaller --noconfirm KopyaTemizleyici.spec
+      - name: EXE'yi sına
+        run: |
+          python tests/make_media.py "$env:RUNNER_TEMP\medya"
+          # Python'a erişimi olmayan bir ortamda çalıştır
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $p = Start-Process dist\KopyaTemizleyici.exe -PassThru -ArgumentList "--self-test", "$env:RUNNER_TEMP\medya", "exe-testi.json"
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "EXE testi zaman aşımına uğradı" }
+          Get-Content exe-testi.json -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
+      - name: SHA-256
+        run: (Get-FileHash dist\KopyaTemizleyici.exe).Hash | Tee-Object dist\KopyaTemizleyici.sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-2022'
+        with:
+          name: KopyaTemizleyici
+          path: kopya-temizleyici/dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-sonuclari-${{ matrix.os }}
+          path: |
+            kopya-temizleyici/test-sonuclari.xml
+            kopya-temizleyici/exe-testi.json
