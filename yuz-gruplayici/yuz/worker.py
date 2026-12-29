@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 from .util import IS_WINDOWS, PHOTO, error_text
 
+CPU = 0  # cv2.dnn.DNN_TARGET_CPU
 PHOTO_TIMEOUT = 120
 VIDEO_SILENCE = 180  # videodan bu kadar saniye haber gelmezse süreç yenilenir
 
@@ -186,7 +187,17 @@ class Worker:
             return ("error", "Kod çözücü bu dosyada çöktü (dosya bozuk olabilir)")
 
     def run(self, job: Job, on_step=None) -> tuple:
-        return self.call(job, PHOTO_TIMEOUT if job.kind == PHOTO else VIDEO_SILENCE, on_step)
+        timeout = PHOTO_TIMEOUT if job.kind == PHOTO else VIDEO_SILENCE
+        answer = self.call(job, timeout, on_step)
+        if answer[0] == "error" and self.args[0] != CPU:
+            # Sorun dosyada mı ekran kartında mı: işlemciyle başarılırsa kart bırakılır.
+            gpu, self.args = self.args, (CPU, self.args[1])
+            self.kill()
+            answer = self.call(job, timeout, on_step)
+            if answer[0] == "error":
+                self.kill()
+                self.args = gpu
+        return answer
 
     def kill(self) -> None:
         process, self.process = self.process, None

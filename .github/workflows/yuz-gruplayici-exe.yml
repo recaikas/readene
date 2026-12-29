@@ -73,8 +73,6 @@ jobs:
           if ($connections.Count) { $connections | Format-Table; throw "EXE ağ bağlantısı denedi" }
           if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
           exit 0  # yukarıdaki curl denemesinin çıkış kodu adıma yansımasın
-      - name: GECICI ekran
-        run: python -c "import base64,io; from PIL import Image; b=io.BytesIO(); Image.open('exe-testi.png').convert('RGB').save(b,'JPEG',quality=70); print('RESIM'+base64.b64encode(b.getvalue()).decode()+'BITTI')"
       - name: Teslim paketini hazırla
         run: |
           $out = "paket\YuzGruplayici"

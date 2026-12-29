@@ -218,6 +218,15 @@ def test_crashing_decoder_does_not_stop_the_scan(db, hardware, tmp_path, monkeyp
     assert db.totals()["files"] == 2
 
 
+@pytest.mark.parametrize("cpu_answer, target_after", [(("done", 0, []), 0), (("error", "bozuk"), 1)])
+def test_failing_gpu_falls_back_to_cpu(monkeypatch, cpu_answer, target_after):
+    from yuz.worker import Job, Worker
+
+    worker = Worker(target=1)
+    monkeypatch.setattr(worker, "call", lambda *_: ("error", "sürücü") if worker.args[0] else cpu_answer)
+    assert worker.run(Job("a.jpg", "photo")) == cpu_answer and worker.args[0] == target_after
+
+
 def test_work_folder_is_not_scanned(db, hardware, tmp_path):
     inner = tmp_path / "çalışma"
     inner.mkdir()
