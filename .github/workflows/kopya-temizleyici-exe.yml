@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "kopya-temizleyici/**"
+      - "!kopya-temizleyici/**.md"
       - ".github/workflows/kopya-temizleyici-exe.yml"
   workflow_dispatch:
 
@@ -33,6 +34,18 @@ jobs:
           cache-dependency-path: kopya-temizleyici/requirements*.txt
       - name: Bağımlılıkları kur
         run: python -m pip install -r requirements-dev.txt
+      - name: Harici disk yerine sanal diskler bağla (NTFS ve exFAT)
+        run: |
+          foreach ($d in @(@("V", "ntfs"), @("W", "exfat"))) {
+            $f = "$env:RUNNER_TEMP\$($d[1]).vhdx"
+            "create vdisk file=`"$f`" maximum=600 type=expandable", "select vdisk file=`"$f`"", "attach vdisk",
+            "create partition primary", "format fs=$($d[1]) quick label=$($d[1])", "assign letter=$($d[0])" |
+              Set-Content "$env:RUNNER_TEMP\disk.txt" -Encoding ascii
+            diskpart /s "$env:RUNNER_TEMP\disk.txt"
+            if (-not (Test-Path "$($d[0]):\")) { throw "$($d[0]): bağlanamadı" }
+          }
+          "KOPYA_DRIVES=V:\;W:\" >> $env:GITHUB_ENV
+          "KOPYA_BIG=1" >> $env:GITHUB_ENV
       - name: Testleri çalıştır (gerçek Geri Dönüşüm Kutusu dahil)
         run: python -m pytest -v -n 2 --junitxml=test-sonuclari.xml tests
       - name: EXE oluştur
@@ -45,6 +58,7 @@ jobs:
           $p = Start-Process dist\KopyaTemizleyici.exe -PassThru -ArgumentList "--self-test", "$env:RUNNER_TEMP\medya", "exe-testi.json"
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "EXE testi zaman aşımına uğradı" }
           Get-Content exe-testi.json -Encoding utf8
+          "SHOT:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\exe-testi.png")) # GECICI
           if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
       - name: SHA-256
         run: (Get-FileHash dist\KopyaTemizleyici.exe).Hash | Tee-Object dist\KopyaTemizleyici.sha256.txt
@@ -60,4 +74,4 @@ jobs:
           name: test-sonuclari-${{ matrix.os }}
           path: |
             kopya-temizleyici/test-sonuclari.xml
-            kopya-temizleyici/exe-testi.json
+            kopya-temizleyici/exe-testi.*

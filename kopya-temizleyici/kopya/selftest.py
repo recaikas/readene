@@ -14,7 +14,8 @@ import time
 
 
 def run(media: str, output: str) -> int:
-    report: dict = {"platform": sys.platform, "frozen": bool(getattr(sys, "frozen", False))}
+    report: dict = {"platform": sys.platform, "frozen": bool(getattr(sys, "frozen", False)),
+                    "screenshot": os.path.splitext(output)[0] + ".png"}
     try:
         _run(media, report)
     except BaseException as exc:
@@ -48,7 +49,12 @@ def _run(media: str, report: dict) -> None:
         for copy in ("bir", "iki"):
             shutil.copytree(media, os.path.join(work, copy), copy_function=shutil.copyfile)
         result = Scanner(ScanOptions([work])).run()
-        expected = sum(len(files) for _, _, files in os.walk(media))
+        contents = set()  # .jpg ile .jpeg gibi örnekler bayt bayt aynı olabilir
+        for folder, _, names in os.walk(media):
+            for name in names:
+                with open(os.path.join(folder, name), "rb") as sample:
+                    contents.add(sample.read())
+        expected = len(contents)
         details["gruplar"] = len(result.groups)
         details["sorunlar"] = [f"{p.path}: {p.message}" for p in result.problems]
         checks["tarama"] = len(result.groups) == expected and not result.problems
@@ -94,6 +100,12 @@ def _run(media: str, report: dict) -> None:
             QCoreApplication.processEvents()
             time.sleep(0.005)
         checks["arayuz"] = len(window.result.groups) == expected
+        window.bulk_mark("oldest")
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            QCoreApplication.processEvents()
+            time.sleep(0.005)
+        window.grab().save(report["screenshot"])
         window.close()
 
         if os.environ.get("KOPYA_NO_TRASH"):
@@ -102,4 +114,4 @@ def _run(media: str, report: dict) -> None:
             group = result.groups[0]
             outcome = delete_files([(group, group.files[1:])], Trash())
             details["geri_donusum"] = [p.message for p in outcome.problems]
-            checks["geri_donusum"] = len(outcome.deleted) == 1 and not outcome.problems
+            checks["geri_donusum"] = outcome.deleted == group.files[1:] and not outcome.problems
