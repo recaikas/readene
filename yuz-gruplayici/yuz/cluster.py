@@ -2,7 +2,8 @@
 
 1. Yalnızca kaliteli yüzler ortalama bağlantılı kümelemeyle gruplanır: iki küme,
    aralarındaki bütün yüz çiftlerinin ortalama kosinüs benzerliği eşiği geçerse
-   birleşir. Tek bir benzer çift iki kişiyi birleştiremez.
+   birleşir. Tek bir benzer çift iki kişiyi birleştiremez;
+   kanıt ne kadar az çiftse o kadar yüksek benzerlik istenir.
 2. Aynı fotoğrafta (veya videonun aynı anında) görünen iki yüz aynı kişi sayılmaz.
 3. Kullanıcının onayladığı gruplar önce gelir: yeni yüzler önce onların
    örnekleriyle karşılaştırılır; böylece yaşça farklı fotoğrafları elle
@@ -13,7 +14,6 @@
 """
 from __future__ import annotations
 
-import heapq
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,7 +24,7 @@ REPRESENTATIVES = 10
 FIXED_REPRESENTATIVES = 30  # onaylı grup farklı yaş ve görünümleri kapsayabilir
 MARGIN = 0.05
 CONFLICT_BONUS = 0.20
-NEIGHBOURS = 60
+SINGLE_PAIR = 0.06  # tek yüz çiftine dayanan birleşme bu kadar daha fazla benzerlik ister
 
 
 @dataclass
@@ -33,25 +33,6 @@ class Result:
     similarity: np.ndarray  # yüzün grubuna (veya önerilen gruba) benzerliği
     suggestion: np.ndarray  # belirsiz yüz için en yakın küme, yoksa -1
     reason: list[str]
-
-
-def _edges(vectors: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    rows, cols, sims = [], [], []
-    count = len(vectors)
-    for start in range(0, count, 1024):
-        block = vectors[start:start + 1024] @ vectors.T
-        for offset, line in enumerate(block):
-            i = start + offset
-            line = line[i + 1:]
-            near = np.flatnonzero(line >= floor)
-            if len(near) > NEIGHBOURS * 4:
-                near = near[np.argpartition(-line[near], NEIGHBOURS * 4)[:NEIGHBOURS * 4]]
-            rows.append(np.full(len(near), i))
-            cols.append(near + i + 1)
-            sims.append(line[near])
-    if not rows:
-        return np.empty(0, int), np.empty(0, int), np.empty(0, np.float32)
-    return np.concatenate(rows), np.concatenate(cols), np.concatenate(sims)
 
 
 def representatives(vectors: np.ndarray, quality: np.ndarray, members: list[int],
@@ -119,54 +100,61 @@ def cluster(
     for i in core:
         parent[i] = [i]
         owner[i] = i
-    totals = {c: vectors[m].sum(0) for c, m in parent.items()}
+    totals = np.zeros_like(vectors)
+    sizes = np.ones(count, np.float32)
+    for c, m in parent.items():
+        totals[c], sizes[c] = vectors[m].sum(0), len(m)
     keys = {c: frozenset().union(*(moments[i] for i in m)) for c, m in parent.items()}
     banned = {c: set().union(*(rejected.get(i, set()) for i in m)) for c, m in parent.items()}
-    links: dict[int, set[int]] = {c: set() for c in parent}
 
-    def score(a: int, b: int) -> float:
-        return float(totals[a] @ totals[b]) / (len(parent[a]) * len(parent[b]))
-
-    def allowed(a: int, b: int, value: float) -> bool:
+    def allowed(a: int, b: int, margin: float) -> bool:
         if a in fixed and b in fixed:
             return False
         if a in fixed and fixed[a] in banned[b] or b in fixed and fixed[b] in banned[a]:
             return False
         # Kolaj ve ayna gibi ender durumlar dışında aynı karede iki kez görünemez.
-        return not (keys[a] & keys[b]) or value >= threshold + CONFLICT_BONUS
+        return not (keys[a] & keys[b]) or margin >= CONFLICT_BONUS
 
-    active = np.array(sorted(i for i in range(count) if owner[i] >= 0), int)
-    heap: list[tuple[float, int, int, int, int]] = []
-    version = dict.fromkeys(parent, 0)
-    if len(active):
-        for a, b, _ in zip(*_edges(vectors[active], threshold - 0.05)):
-            ca, cb = int(owner[active[a]]), int(owner[active[b]])
-            if ca != cb and cb not in links[ca]:
-                links[ca].add(cb)
-                links[cb].add(ca)
-                value = score(ca, cb)
-                if value >= threshold:
-                    heap.append((-value, ca, cb, 0, 0))
-    heapq.heapify(heap)
-    while heap:
-        negative, a, b, va, vb = heapq.heappop(heap)
-        if version.get(a) != va or version.get(b) != vb or not allowed(a, b, -negative):
-            continue
+    def proposals() -> dict[int, tuple[float, int]]:
+        """Her kümenin birleşebileceği en yakın küme ve eşiği ne kadar geçtiği."""
+        nodes = np.array(sorted(parent))
+        size = sizes[nodes]
+        means = totals[nodes] / size[:, None]
+        found = {}
+        for start in range(0, len(nodes), 512):
+            part = slice(start, start + 512)
+            value = means[part] @ means.T
+            value -= threshold + SINGLE_PAIR / (size[part, None] * size)
+            value[np.arange(len(value)), np.arange(start, start + len(value))] = -1
+            top = value.argmax(1)
+            for row in np.flatnonzero(value[np.arange(len(value)), top] >= 0):
+                line, a, other = value[row], int(nodes[start + row]), int(top[row])
+                if not allowed(a, int(nodes[other]), float(line[other])):
+                    options = np.flatnonzero(line >= 0)
+                    options = options[np.argsort(-line[options], kind="stable")]
+                    other = next((int(o) for o in options if allowed(a, int(nodes[o]), float(line[o]))), -1)
+                if other >= 0:
+                    found[a] = float(line[other]), int(nodes[other])
+        return found
+
+    def join(a: int, b: int) -> None:
         if b in fixed or (a not in fixed and len(parent[b]) > len(parent[a])):
             a, b = b, a
         parent[a] += parent.pop(b)
-        totals[a] = totals[a] + totals.pop(b)
+        totals[a] += totals[b]
+        sizes[a] += sizes[b]
         keys[a] |= keys.pop(b)
         banned[a] |= banned.pop(b)
-        del version[b]
-        version[a] += 1
-        links[a] = (links[a] | links.pop(b)) - {a, b}
-        for other in links[a]:
-            links[other].discard(b)
-            links[other].add(a)
-            value = score(a, other)
-            if value >= threshold:
-                heapq.heappush(heap, (-value, a, other, version[a], version[other]))
+
+    # Birbirinin en yakını olan kümeler her turda topluca birleşir. Ortalama bağlantıda bu,
+    # en benzer çiftten başlayıp tek tek birleştirmekle aynı sonucu verir.
+    while len(parent) > 1 and (near := proposals()):
+        mutual = [(a, b) for a, (_, b) in near.items() if a < b and near.get(b, (0, -1))[1] == a]
+        if not mutual:  # eşit benzerlikler halka oluşturmuşsa en iyisinden başlanır
+            a = max(near, key=lambda c: near[c][0])
+            mutual = [(a, near[a][1])]
+        for a, b in mutual:
+            join(a, b)
 
     clusters = {c: m for c, m in parent.items() if len(m) > 1 or c in fixed}
     chosen = {c: fixed_reps.get(c) or representatives(vectors, quality, m) for c, m in clusters.items()}

@@ -89,7 +89,7 @@ class Scan(threading.Thread):
         self.db, self.options, self.hardware, self.work_dir = db, options, hardware, work_dir
         self.status = Status()
         self.problems: list[tuple[str, str]] = []
-        self._stop, self._pause = threading.Event(), threading.Event()
+        self._halt, self._pause = threading.Event(), threading.Event()
         self._lock = threading.Lock()
         self._jobs: deque[Job] = deque()
         self._workers = [Worker(hardware.target, hardware.threads) for _ in range(hardware.workers)]
@@ -113,7 +113,7 @@ class Scan(threading.Thread):
             w.pause.clear()
 
     def stop(self) -> None:
-        self._stop.set()
+        self._halt.set()
         for w in self._workers:
             w.stop.set()
 
@@ -156,7 +156,7 @@ class Scan(threading.Thread):
             for w in self._workers:
                 w.kill()
             self._tick()
-            self.status.stopped = self._stop.is_set()
+            self.status.stopped = self._halt.is_set()
             self.status.phase = "Durduruldu" if self.status.stopped else "Tamamlandı"
             self.status.finished = True
 
@@ -167,7 +167,7 @@ class Scan(threading.Thread):
         for path, row in known.items():
             by_name.setdefault((os.path.basename(path), row[1], row[2]), []).append((path, row[0]))
         queued, seen = [], set()
-        for path, kind, size, mtime in walk(o.roots, self.work_dir, self._stop):
+        for path, kind, size, mtime in walk(o.roots, self.work_dir, self._halt):
             if kind == "error":
                 self.problems.append((path, size))
                 continue
@@ -204,7 +204,7 @@ class Scan(threading.Thread):
         self.status.faces, self.status.groups, self.status.errors = totals["faces"], totals["groups"], totals["errors"]
 
     def _consume(self, n: int, worker: Worker) -> None:
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             if self._pause.is_set():
                 time.sleep(0.1)
                 continue
