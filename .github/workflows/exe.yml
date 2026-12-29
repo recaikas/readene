@@ -43,9 +43,10 @@ jobs:
             if (-not (Test-Path "$($d[0]):\")) { throw "$($d[0]): bağlanamadı" }
           }
           "KOPYA_DRIVES=V:\;W:\" >> $env:GITHUB_ENV
-          "KOPYA_BIG=1" >> $env:GITHUB_ENV
       - name: Testleri çalıştır (gerçek Geri Dönüşüm Kutusu dahil)
         run: python -m pytest -v -n 2 --dist loadgroup --junitxml=test-sonuclari.xml tests
+      - name: 4 GB üstü dosya testi (diski doldurduğu için ayrı)
+        run: $env:KOPYA_BIG = "1"; python -m pytest -v tests/test_drives.py -k over_4_gb
       - name: EXE oluştur
         run: python -m PyInstaller --noconfirm KopyaTemizleyici.spec
       - name: EXE'yi sına

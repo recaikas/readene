@@ -24,7 +24,7 @@ SORTS = {
     "Kopya sayısı": lambda g: (-len(g.files), -g.wasted),
     "Dosya adı": lambda g: g.files[0].name.casefold(),
 }
-CARDS_PER_STEP = 40
+CARDS_PER_STEP = 12  # daha fazlası grup açılırken arayüzü bekletir
 THUMB = QSize(236, 168)
 
 

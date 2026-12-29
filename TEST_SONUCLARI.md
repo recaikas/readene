@@ -1,6 +1,6 @@
 # Test sonuçları
 
-29.12.2026, GitHub Actions: Windows Server 2022 ve Windows Server 2025. İki sistemde de 77 testin 77'si geçti, atlanan test yok.
+29.12.2026, GitHub Actions: Windows Server 2022 ve Windows Server 2025. İki sistemde de 79 testin 79'u geçti.
 
 | # | Senaryo | Sonuç | Test |
 |---|---|---|---|

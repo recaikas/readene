@@ -136,15 +136,18 @@ def test_stop_button(window, tmp_path):
     assert window.start_button.isEnabled()
 
 
-def test_ui_stays_responsive_during_scan(window, tmp_path):
+@pytest.mark.parametrize("attempt", range(3))
+def test_ui_stays_responsive_during_scan(window, tmp_path, attempt):
     root = tmp_path / "cok"
     root.mkdir()
     for i in range(4000):
         (root / f"{i}.jpg").write_bytes(b"\xff\xd8\xff" + bytes([i % 100]) * 20_000)
     window.roots.add_path(str(root))
-    window.start_scan()
     worst, timer = 0, QElapsedTimer()
     timer.start()
+    while timer.elapsed() < 1000:  # pencerenin ilk açılışı taramanın süresi değildir
+        QCoreApplication.processEvents()
+    window.start_scan()
     while window.task and not window.result.groups:
         timer.restart()
         QCoreApplication.processEvents()
