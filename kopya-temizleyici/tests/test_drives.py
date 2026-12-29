@@ -10,6 +10,7 @@ from kopya.scanner import hash_file
 from kopya.trash import Trash
 from kopya.winapi import RecycleGuard
 
+pytestmark = pytest.mark.xdist_group("drives")  # aynı diski aynı anda kullanmasınlar
 DRIVES = [d for d in os.environ.get("KOPYA_DRIVES", "").split(";") if d]
 
 

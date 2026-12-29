@@ -148,3 +148,10 @@ def test_reports(three, tmp_path):
     assert "Silinmek üzere seçilen fotoğraf   : 1" in text and "[Silinecek]" in text
     rows = (tmp_path / "r.csv").read_text("utf-8-sig").splitlines()
     assert len(rows) == 4 and sum("Silinecek" in r for r in rows) == 1
+
+
+def test_broken_dates_do_not_crash():
+    from kopya.util import human_time
+
+    assert human_time(9 * 10**20) == "bilinmiyor"
+    assert "2024" in human_time(1_720_000_000 * 10**9)

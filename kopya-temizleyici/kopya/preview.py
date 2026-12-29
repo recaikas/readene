@@ -122,6 +122,8 @@ class PreviewService:
         self._jobs: dict[str, tuple[str, str]] = {}
         self._wake = threading.Condition()
         self._stopping = False
+        self._paused = False
+        self._busy = False
         self._process = None
         self._conn = None
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -131,29 +133,48 @@ class PreviewService:
         with self._wake:
             self._jobs.pop(key, None)
             self._jobs[key] = (path, kind)
-            self._wake.notify()
+            self._wake.notify_all()
 
     def clear(self) -> None:
         with self._wake:
             self._jobs.clear()
 
+    def pause(self, patience: float = 3) -> None:
+        """Dönünce hiçbir dosya açık değildir; silme öncesinde çağrılır."""
+        with self._wake:
+            self._paused = True
+            idle = self._wake.wait_for(lambda: not self._busy, patience)
+        if not idle:
+            self._kill()
+            with self._wake:
+                self._wake.wait_for(lambda: not self._busy, patience)
+
+    def resume(self) -> None:
+        with self._wake:
+            self._paused = False
+            self._wake.notify_all()
+
     def stop(self) -> None:
         with self._wake:
             self._stopping = True
             self._jobs.clear()
-            self._wake.notify()
+            self._wake.notify_all()
         self._kill()
         self._thread.join(5)
 
     def _loop(self) -> None:
         while True:
             with self._wake:
-                while not self._jobs and not self._stopping:
+                while (self._paused or not self._jobs) and not self._stopping:
                     self._wake.wait()
                 if self._stopping:
                     return
                 key, job = self._jobs.popitem()
+                self._busy = True
             preview = self._run(job)
+            with self._wake:
+                self._busy = False
+                self._wake.notify_all()
             if self._stopping:
                 return
             self._on_ready(key, preview)

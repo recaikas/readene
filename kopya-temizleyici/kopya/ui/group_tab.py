@@ -1,8 +1,6 @@
 """Fotoğraf / video sonuç sekmesi: solda gruplar, sağda seçili grubun kopyaları."""
 from __future__ import annotations
 
-from datetime import datetime
-
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
 from PySide6.QtWidgets import (
@@ -14,7 +12,7 @@ from .. import winapi
 from ..formats import PHOTO, VIDEO
 from ..scanner import FileEntry, Group
 from ..selection import Selection
-from ..util import error_text, human_count, human_duration, human_size
+from ..util import error_text, human_count, human_duration, human_size, human_time
 from . import theme
 from .player import PlayerDialog
 from .previews import PreviewStore
@@ -130,9 +128,8 @@ class FileCard(QFrame):
         self.thumb.setPixmap(placeholder(file.kind, THUMB))
         self.badge = QLabel(objectName="badge")
         name = ElidedLabel(file.name, objectName="section")
-        when = datetime.fromtimestamp(file.mtime_ns / 1e9) if file.mtime_ns > 0 else None
         self.facts = QLabel()
-        self._facts = [human_size(file.size), f"Değişiklik: {when:%d.%m.%Y %H:%M}" if when else "Değişiklik: bilinmiyor"]
+        self._facts = [human_size(file.size), f"Değişiklik: {human_time(file.mtime_ns)}"]
         path = QLabel(file.path.replace("\\", "\\\u200b").replace("/", "/\u200b"), objectName="muted")
         path.setTextFormat(Qt.TextFormat.PlainText)
         path.setWordWrap(True)

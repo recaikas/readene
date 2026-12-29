@@ -84,3 +84,23 @@ def test_long_unicode_path(previews, media, tmp_path):
     target.parent.mkdir()
     shutil.copy(media / "video" / "ornek_mp4.mp4", target)
     assert previews(target, VIDEO).image
+
+
+def test_no_file_is_open_while_paused(previews, media):
+    done = []
+    service = PreviewService(lambda key, p: done.append(key))
+    path = str(media / "video" / "ornek_mkv.mkv")
+    for i in range(20):
+        service.request(str(i), path, VIDEO)
+    service.pause()
+    count = len(done)
+    assert not service._busy and count < 20
+    import time
+    time.sleep(0.5)
+    assert len(done) == count
+    service.resume()
+    deadline = time.monotonic() + 30
+    while len(done) < 20 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert len(done) == 20
+    service.stop()

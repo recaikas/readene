@@ -7,7 +7,7 @@ from datetime import datetime
 from .formats import PHOTO, VIDEO
 from .scanner import ScanResult
 from .selection import Selection
-from .util import human_count, human_duration, human_size
+from .util import human_count, human_duration, human_size, human_time
 
 KIND_NAMES = {PHOTO: "Fotoğraf", VIDEO: "Video"}
 
@@ -64,10 +64,9 @@ def write_csv(path: str, result: ScanResult, selection: Selection) -> None:
         for group in result.groups:
             numbers[group.kind] += 1
             for f in group.files:
-                modified = datetime.fromtimestamp(f.mtime_ns / 1e9) if f.mtime_ns > 0 else None
                 writer.writerow([
                     KIND_NAMES[group.kind], numbers[group.kind], _status(selection, group, f), f.path,
-                    f.size, f"{modified:%d.%m.%Y %H:%M}" if modified else "", group.sha256,
+                    f.size, human_time(f.mtime_ns), group.sha256,
                 ])
         for p in result.problems:
             writer.writerow(["Hata", "", p.message, p.path, "", "", ""])

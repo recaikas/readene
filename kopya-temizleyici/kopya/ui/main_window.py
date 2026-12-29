@@ -364,16 +364,22 @@ class MainWindow(QMainWindow):
             name = self.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle, 420)
             box.setLabelText(f"{human_count(done)} / {human_count(total)}\n{name}")
 
+        def work(cancel, report) -> DeleteResult:
+            self.previews.pause()
+            return delete_files(plan, trash, verify, cancel, lambda *state: report(state))
+
+        def failed() -> None:
+            box.close()
+            self.previews.resume()
+
         def done(result: DeleteResult) -> None:
             box.close()
+            self.previews.resume()
             self._apply_deletion(plan, result)
             DeleteResultDialog(result, self).exec()
 
         trash = self.trash_factory()
-        self._run(
-            lambda cancel, report: delete_files(plan, trash, verify, cancel, lambda *state: report(state)),
-            progress, done, on_error=box.close,
-        )
+        self._run(work, progress, done, on_error=failed)
         box.canceled.connect(self.task.cancel.set)
 
     def _apply_deletion(self, plan, result: DeleteResult) -> None:

@@ -66,5 +66,14 @@ class PreviewStore(QObject):
         self._images.clear()
         self._info.clear()
 
+    def pause(self) -> None:
+        self._service.pause()
+
+    def resume(self) -> None:
+        """Bekleyen istekler silinmiş yolları gösterebilir; ekran yeniden ister."""
+        self._service.clear()
+        self._paths.clear()
+        self._service.resume()
+
     def stop(self) -> None:
         self._service.stop()

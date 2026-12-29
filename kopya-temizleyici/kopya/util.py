@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
+from datetime import datetime
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -47,6 +48,13 @@ def human_duration(seconds: float | None) -> str:
     h, rest = divmod(total, 3600)
     m, s = divmod(rest, 60)
     return f"{h}:{m:02}:{s:02}" if h else f"{m}:{s:02}"
+
+
+def human_time(ns: int) -> str:
+    try:
+        return f"{datetime.fromtimestamp(ns / 1e9):%d.%m.%Y %H:%M}"
+    except (OverflowError, OSError, ValueError):  # bozuk tarihli dosyalar
+        return "bilinmiyor"
 
 
 def error_text(exc: BaseException) -> str:
