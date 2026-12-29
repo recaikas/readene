@@ -72,13 +72,16 @@ jobs:
           "En yüksek toplam bellek: {0:N0} MB, dış bağlantı sayısı: {1}" -f $peak, $connections.Count
           if ($connections.Count) { $connections | Format-Table; throw "EXE ağ bağlantısı denedi" }
           if ($p.ExitCode -ne 0) { throw "EXE testi başarısız" }
+          exit 0  # yukarıdaki curl denemesinin çıkış kodu adıma yansımasın
+      - name: GECICI ekran
+        run: python -c "import base64,io; from PIL import Image; b=io.BytesIO(); Image.open('exe-testi.png').convert('RGB').save(b,'JPEG',quality=70); print('RESIM'+base64.b64encode(b.getvalue()).decode()+'BITTI')"
       - name: Teslim paketini hazırla
         run: |
           $out = "paket\YuzGruplayici"
           New-Item -ItemType Directory -Force "$out\modeller" | Out-Null
           Copy-Item dist\YuzGruplayici.exe, KULLANIM_KILAVUZU.txt $out
           Copy-Item models\* "$out\modeller"
-          python -c "import shutil,os; ig=shutil.ignore_patterns('__pycache__','build','dist','paket','.pytest_cache','test-sonuclari.xml','exe-testi.json'); shutil.copytree('.', os.environ['RUNNER_TEMP']+'/kaynak/yuz-gruplayici', ignore=ig); shutil.make_archive('paket/YuzGruplayici/YuzGruplayici_kaynak_kod','zip',os.environ['RUNNER_TEMP']+'/kaynak')"
+          python -c "import shutil,os; ig=shutil.ignore_patterns('__pycache__','build','dist','paket','.pytest_cache','test-sonuclari.xml','exe-testi.*'); shutil.copytree('.', os.environ['RUNNER_TEMP']+'/kaynak/yuz-gruplayici', ignore=ig); shutil.make_archive('paket/YuzGruplayici/YuzGruplayici_kaynak_kod','zip',os.environ['RUNNER_TEMP']+'/kaynak')"
           (Get-FileHash "$out\YuzGruplayici.exe").Hash | Set-Content "$out\SHA256.txt"
           Get-ChildItem -Recurse $out | Select-Object Length, FullName
       - uses: actions/upload-artifact@v4
@@ -93,4 +96,4 @@ jobs:
           name: yuz-test-sonuclari-${{ matrix.os }}
           path: |
             yuz-gruplayici/test-sonuclari.xml
-            yuz-gruplayici/exe-testi.json
+            yuz-gruplayici/exe-testi.*

@@ -69,9 +69,10 @@ fotoğraflar da doğru gruba gider. Kardeşler ve bebekler karışabilir.
 
 
 KAYITLAR VE RAPORLAR
-Sonuçlar Belgeler\Yüz Gruplayıcı klasöründeki yuzler.db dosyasında tutulur.
-Yüz kırpımlarını da içerir; paylaşırken buna dikkat edin. Klasörü "Çalışma
-Klasörünü Değiştir" ile başka yere alabilirsiniz.
+Sonuçlar C:\Users\<adınız>\Yüz Gruplayıcı klasöründeki yuzler.db dosyasında
+tutulur. Belgeler klasörü seçilmedi, çünkü Windows onu OneDrive ile internete
+eşitleyebilir. Dosya yüz kırpımlarını da içerir; paylaşırken buna dikkat edin.
+Klasörü "Çalışma Klasörünü Değiştir" ile başka yere alabilirsiniz.
 "Rapor Kaydet" ile XLSX, CSV, JSON veya HTML alabilirsiniz.
 Her şeyi sıfırlamak için program kapalıyken yuzler.db dosyasını silin.
 

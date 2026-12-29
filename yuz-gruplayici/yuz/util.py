@@ -37,15 +37,8 @@ def resource(*parts: str) -> str:
 
 
 def default_work_dir() -> str:
-    if IS_WINDOWS:
-        import ctypes
-
-        buffer = ctypes.create_unicode_buffer(1024)
-        ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer)  # Belgeler
-        base = buffer.value or os.path.expanduser("~")
-    else:
-        base = os.path.expanduser("~")
-    return os.path.join(base, "Yüz Gruplayıcı")
+    # Belgeler klasörü çoğu bilgisayarda OneDrive ile buluta eşitlenir; yüz verisi orada durmamalı.
+    return os.path.join(os.path.expanduser("~"), "Yüz Gruplayıcı")
 
 
 def clock(seconds: float | None) -> str:

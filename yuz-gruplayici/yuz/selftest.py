@@ -50,7 +50,7 @@ def _wait(app, condition, seconds: float) -> bool:
 
 
 def run(media: str, output: str) -> int:
-    report: dict = {"adimlar": {}}
+    report: dict = {"adimlar": {}, "ekran": os.path.splitext(output)[0] + ".png"}
     steps = report["adimlar"]
 
     def check(name: str, ok: bool, detail="") -> None:
@@ -161,6 +161,7 @@ def _steps(media: str, work: str, check, report: dict) -> None:
     view.selectionModel().select(view.source.index(0), view.selectionModel().SelectionFlag.Select)
     shown = _wait(app, lambda: not window.groups.source.pixmap.isNull(), 40)
     check("özgün görüntü gösteriliyor", shown, window.groups.source.image.text())
+    window.grab().save(report["ekran"])
     window.tabs.setCurrentIndex(2)
     app.processEvents()
     check("belirsiz yüzler ekranı", window.unsure.faces.source.rowCount() == db.totals()["unsure"] > 0)

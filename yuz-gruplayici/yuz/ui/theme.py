@@ -50,8 +50,8 @@ QListWidget::item {{ padding: 3px 4px; }}
 QListWidget::item:selected {{ background: {ACCENT_SOFT}; color: {TEXT}; }}
 QListView::item {{ border-radius: 6px; padding: 4px; }}
 QListView::item:selected {{ background: {ACCENT_SOFT}; color: {TEXT}; }}
-QLineEdit, QComboBox {{ background: {SURFACE}; border: 1px solid #D3CAD7; border-radius: 6px; padding: 4px 8px; }}
-QLineEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
+QLineEdit {{ background: {SURFACE}; border: 1px solid #D3CAD7; border-radius: 6px; padding: 4px 8px; }}
+QLineEdit:focus {{ border-color: {ACCENT}; }}
 QHeaderView::section {{ background: #F1ECF3; border: 0; border-bottom: 1px solid {BORDER}; padding: 6px; font-weight: 600; }}
 QTabWidget::pane {{ border: 0; }}
 QTabBar::tab {{ background: transparent; padding: 8px 18px; border-bottom: 3px solid transparent; color: {MUTED}; font-weight: 600; }}

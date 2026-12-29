@@ -6,4 +6,4 @@ dist/
 models/*.onnx
 *.part
 test-sonuclari.xml
-exe-testi.json
+exe-testi.*
